@@ -1,0 +1,249 @@
+Experiment 1: Feige–Fiat–Shamir Identification Protocol
+
+import random
+p = 17
+q = 23
+n = p * q
+s = 5
+v = pow(s, 2, n)
+print(f"Public Key: v = {v}, n = {n}")
+print(f"Secret Key: s = {s}")
+rounds = 3
+for i in range(rounds):
+    r = random.randint(1, n - 1)
+    x = pow(r, 2, n)
+    print(f"\nRound {i + 1}:")
+    print(f"Prover sends x = {x}")
+    e = random.randint(0, 1)
+    print(f"Verifier sends challenge e = {e}")
+    if e == 0:
+        y = r % n
+        print(f"Prover sends y = {y}")
+        check = pow(y, 2, n) == x % n
+    else:
+        y = (r * s) % n
+        print(f"Prover sends y = {y}")
+        check = pow(y, 2, n) == (x * v) % n
+    print("Verifier check:", "PASS" if check else "FAIL")
+
+
+
+Experiment 2: Guillou–Quisquater (GQ) Identification Protocol
+
+import random
+p = 17
+q = 23
+n = p * q
+e = 3
+x = 5
+# Compute modular inverse
+from sympy import mod_inverse
+y = mod_inverse(pow(x, e, n), n)
+print(f"Public Key (y, n, e): {y}, {n}, {e}")
+print(f"Private Key (x): {x}")
+rounds = 5
+for i in range(rounds):
+    r = random.randint(2, n - 1)
+    z = pow(r, e, n)
+    print(f"\nRound {i + 1}:")
+    print(f"Prover sends z = {z}")
+    c = random.randint(0, 1)
+    print(f"Verifier sends challenge c = {c}")
+    s = (r * pow(x, c, n)) % n
+    print(f"Prover sends s = {s}")
+    left = pow(s, e, n)
+    right = (z * pow(y, c, n)) % n
+    print("Verifier check:", "PASS" if left == right else "FAIL")
+
+
+
+Experiment 3: Schnorr Identification Protocol
+
+import random
+p = 467
+q = 233
+g = 2
+x = random.randint(1, q - 1)
+y = pow(g, x, p)
+print(f"Public Key (y): {y}")
+print(f"Private Key (x): {x}")
+rounds = 3
+for i in range(rounds):
+    print(f"\nRound {i + 1}:")
+    r = random.randint(1, q - 1)
+    t = pow(g, r, p)
+    print(f"Prover sends t = {t}")
+    c = random.randint(1, q - 1)
+    print(f"Verifier sends challenge c = {c}")
+    s = (r + c * x) % q
+    print(f"Prover sends s = {s}")
+    lhs = pow(g, s, p)
+    rhs = (t * pow(y, c, p)) % p
+    print("Verifier check:", "PASS" if lhs == rhs else "FAIL")
+
+
+
+Experiment 4: Rabin One-Time Signature Scheme
+
+from hashlib import sha256
+from sympy import mod_inverse
+import random
+def sqrt_mod(h, p, q):
+    if h >= p * q:
+        raise ValueError("h must be less than n")
+    r_p = pow(h, (p + 1) // 4, p)
+    r_q = pow(h, (q + 1) // 4, q)
+    n = p * q
+    q_inv = mod_inverse(q, p)
+    x = (r_q + q * ((q_inv * (r_p - r_q)) % p)) % n
+    return x
+p = 7
+q = 11
+n = p * q
+print(f"Public Key (n): {n}")
+print(f"Private Key (p, q): {p}, {q}")
+message = "crypta"
+h = int(sha256(message.encode()).hexdigest(), 16) % n
+s = sqrt_mod(h, p, q)
+print(f"\nMessage: {message}")
+print(f"Hashed Message (h): {h}")
+print(f"Signature (s): {s}")
+verified = pow(s, 2, n) == h
+print("Verification:", "PASS" if verified else "FAIL")
+
+
+
+Experiment 5: Merkle One-Time Signature
+
+import os
+import hashlib
+def hash_function(data):
+    return hashlib.sha256(data).digest()
+def generate_key_pair():
+    private_key = [os.urandom(32) for _ in range(256)]
+    public_key = [hash_function(k) for k in private_key]
+    return private_key, public_key
+def sign(message_hash, private_key):
+    signature = []
+    for i in range(256):
+        bit = (message_hash[i // 8] >> (7 - i % 8)) & 1
+        if bit == 0:
+            signature.append(private_key[i])
+        else:
+            signature.append(hash_function(private_key[i]))
+    return signature
+def verify(message_hash, signature, public_key):
+    for i in range(256):
+        bit = (message_hash[i // 8] >> (7 - i % 8)) & 1
+        if bit == 0:
+            if hash_function(signature[i]) != public_key[i]:
+                return False
+        else:
+            if signature[i] != public_key[i]:
+                return False
+    return True
+message = b"Hello, Merkle!"
+message_hash = hashlib.sha256(message).digest()
+private_key, public_key = generate_key_pair()
+signature = sign(message_hash, private_key)
+result = verify(message_hash, signature, public_key)
+print("Message:", message.decode())
+print("Signature Verified:", "PASS" if result else "FAIL")
+
+
+
+Experiment 6: Authentication Tree (Merkle Tree)
+
+import os
+import hashlib
+def hash_fn(data):
+    return hashlib.sha256(data).digest()
+def generate_ots_keypair():
+    sk = os.urandom(32)          # One-time private key
+    pk = hash_fn(sk)             # Corresponding public key
+    return sk, pk
+def build_merkle_tree(public_keys):
+    tree = [public_keys]
+    while len(tree[-1]) > 1:
+        layer = []
+        for i in range(0, len(tree[-1]), 2):
+            left = tree[-1][i]
+            right = tree[-1][i + 1] if i + 1 < len(tree[-1]) else left
+            layer.append(hash_fn(left + right))
+        tree.append(layer)
+    return tree
+def get_auth_path(tree, index):
+    path = []
+    for level in tree[:-1]:
+        sibling_index = index ^ 1  # XOR toggles between even/odd sibling
+        if sibling_index < len(level):
+            sibling_hash = level[sibling_index]
+        else:
+            sibling_hash = level[index]
+        path.append(sibling_hash)
+        index //= 2
+    return path
+def verify_auth_path(leaf_hash, path, index, root):
+    h = leaf_hash
+    for sibling in path:
+        if index % 2 == 0:
+            h = hash_fn(h + sibling)
+        else:
+            h = hash_fn(sibling + h)
+        index //= 2
+    return h == root
+# ---- DEMO ----
+num_keys = 4
+sk_list, pk_list = [], []
+for _ in range(num_keys):
+    sk, pk = generate_ots_keypair()
+    sk_list.append(sk)
+    pk_list.append(pk)
+tree = build_merkle_tree(pk_list)
+root = tree[-1][0]  # Master public key
+print("Merkle Root (Master Public Key):", root.hex()
+index = 2
+message = b"Authentication Tree Demo"
+signature = hash_fn(sk_list[index] + message)
+auth_path = get_auth_path(tree, index)
+leaf_hash = pk_list[index]
+valid = verify_auth_path(leaf_hash, auth_path, index, root)
+print("Merkle path verification:", "PASS" if valid else "FAIL")
+
+
+
+Experiment 7: GMR One-Time Signature Scheme
+
+import random
+from hashlib import sha256
+def square_mod(x, n):
+    return pow(x, 2, n)
+def generate_keys(k=8):
+    p, q = 11, 19
+    n = p * q
+    s_list = [random.randint(2, n - 1) for _ in range(2 * k)]
+    v_list = [square_mod(s, n) for s in s_list]
+    return s_list, v_list, n
+def sign_message(message, s_list, k=8):
+    digest = sha256(message.encode()).digest()
+    bits = bin(int.from_bytes(digest, 'big'))[2:].zfill(k)[-k:]
+    signature = [
+        s_list[2 * i] if bit == '0' else s_list[2 * i + 1]
+        for i, bit in enumerate(bits)
+    ]
+    return signature, bits
+def verify_signature(signature, bits, v_list, n):
+    for i, bit in enumerate(bits):
+        expected = v_list[2 * i] if bit == '0' else v_list[2 * i + 1]
+        if square_mod(signature[i], n) != expected:
+            return False
+    return True
+# ---- DEMO ----
+s_list, v_list, n = generate_keys()
+message = "GMR demo"
+signature, bits = sign_message(message, s_list)
+result = verify_signature(signature, bits, v_list, n)
+print("Message:", message)
+print("Hash bits (last 8):", bits)
+print("Signature Verified:", "PASS" if result else "FAIL")
+
